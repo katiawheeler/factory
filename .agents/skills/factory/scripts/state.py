@@ -598,7 +598,7 @@ def verification_results(folder, s=None):
         verification = (folder / "verification.md").read_text()
     except OSError as exc:
         raise Invalid(f"verification input missing or unreadable: {exc.filename}")
-    expected = [criterion for criterion, _ in CRITERION.findall(spec)]
+    expected = list(spec_criteria(spec))
     if (not expected and not no_spec) or len(expected) != len(set(expected)):
         raise Invalid("spec must contain unique acceptance criteria named AC1, AC2, ...")
     verdicts = re.findall(r"^Verdict: (\S+)$", verification, re.MULTILINE)
@@ -727,13 +727,37 @@ SPEC_NEEDS_CONTENT = {"Summary", "Acceptance criteria", "Test plan", "Done when"
 VAGUE = re.compile(r"\b(?:works?|behaves?|functions?) (?:correctly|properly|as expected|fine)\b", re.IGNORECASE)
 
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def without_fences(text):
+    """The text with every fenced code block (``` or ~~~) blanked, line count kept, so headings and
+    example criteria inside a code sample aren't read as part of the spec's structure."""
+    out, fence = [], None
+    for line in text.splitlines():
+        m = FENCE.match(line)
+        if fence is None:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+                out.append("")
+                continue
+            out.append(line)
+            continue
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+            fence = None
+        out.append("")
+    return "\n".join(out)
+
+
 def spec_criteria(spec):
-    return dict(CRITERION.findall(spec))
+    """{ACn: text} for the criteria in the Acceptance criteria section, ignoring fenced code."""
+    body = dict(spec_sections(spec)).get("Acceptance criteria", "")
+    return dict(CRITERION.findall(body))
 
 
 def spec_sections(spec):
-    """[(heading, body)] for each "## " heading, in order."""
-    parts = re.split(r"^## +(.+?) *$", spec, flags=re.MULTILINE)
+    """[(heading, body)] for each "## " heading, in order, ignoring headings inside fenced code."""
+    parts = re.split(r"^## +(.+?) *$", without_fences(spec), flags=re.MULTILINE)
     return [(parts[i], parts[i + 1].strip()) for i in range(1, len(parts), 2)]
 
 
@@ -743,7 +767,7 @@ def spec_problems(spec):
     lines = [line for line in spec.splitlines() if line.strip()]
     if not lines or not re.match(r"^# Spec: *\S", lines[0]):
         problems.append("the first line must be '# Spec: <short title>'")
-    rnd = re.search(r"^Round: *(\d+) *$", spec, re.MULTILINE)
+    rnd = re.search(r"^Round: *(\d+) *$", without_fences(spec), re.MULTILINE)
     if not rnd:
         problems.append("it needs a 'Round: <N>' line under the title")
     sections = spec_sections(spec)
@@ -787,7 +811,7 @@ def spec_problems(spec):
 
 def criteria_problems(body, tests):
     problems, criteria = [], []
-    for line in body.splitlines():
+    for line in without_fences(body).splitlines():
         if not line.strip() or (line[:1].isspace() and criteria):
             if line.strip():
                 criteria[-1][1] += " " + line.strip()  # an indented line continues the criterion above it
@@ -799,15 +823,15 @@ def criteria_problems(body, tests):
         if not m:
             problems.append(f"every line in '## Acceptance criteria' must be a criterion '- ACn: ...'; found: {line[:60]}")
             continue
-        criteria.append([m.group(1), m.group(2)])
+        criteria.append([m.group(1), m.group(2), "**Verify by:**" in m.group(2)])
     if not criteria:
         problems.append("it has no acceptance criteria ('- AC1: <observable behavior>. **Verify by:** ...')")
-    ids = [c for c, _ in criteria]
+    ids = [c[0] for c in criteria]
     if ids and ids != [f"AC{i}" for i in range(1, len(ids) + 1)]:
         problems.append(f"criteria must be numbered AC1, AC2, ... in order; found {', '.join(ids)}")
-    for name, text in criteria:
+    for name, text, on_first_line in criteria:
         what, sep, how = text.partition("**Verify by:**")
-        if not sep:
+        if not sep or not on_first_line:
             problems.append(f"{name} has no '**Verify by:**' on its first line")
             continue
         if not what.strip():
