@@ -77,6 +77,7 @@ Replace `<factory>` with your agent's way of invoking a skill (`/factory` in Cla
 <factory> <run-id> approve           Approve the spec (checkpoint 1)
 <factory> <run-id> ship              Approve shipping and open the PR (checkpoint 2)
 <factory> <run-id> <feedback>        Request changes, answer a question, or ask for a PR fix
+<factory> <run-id> steer             Take the wheel mid-run and redirect it
 <factory> <run-id> pause|abort       Pause or abort
 ```
 
