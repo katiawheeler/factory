@@ -1,0 +1,107 @@
+{
+  "id": "20261214-count-words-whitespace",
+  "input_summary": "Bug: python3 -m textstat words 'a b c' prints 5, but there are 3 words. Word counts are wrong whenever words are separa\u2026",
+  "repo": "/path/to/textstat/.factory/worktrees/20261214-count-words-whitespace",
+  "worktree": "/path/to/textstat/.factory/worktrees/20261214-count-words-whitespace",
+  "stage": "checkpoint-2",
+  "base_branch": "main",
+  "branch": "factory/20261214-count-words-whitespace",
+  "rounds": {
+    "implement": 1,
+    "land": 0,
+    "review": 1,
+    "spec": 1,
+    "verify": 1
+  },
+  "loop": {
+    "land": 0,
+    "review": 0,
+    "verify": 0
+  },
+  "pr_url": null,
+  "report_url": null,
+  "thread_url": null,
+  "usage": [
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "stage": "triage",
+      "round": 1,
+      "tokens": 18400,
+      "usd": null
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "stage": "spec",
+      "round": 1,
+      "tokens": 26100,
+      "usd": null
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "stage": "implement",
+      "round": 1,
+      "tokens": 31800,
+      "usd": null
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "stage": "review",
+      "round": 1,
+      "tokens": 22500,
+      "usd": null
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "stage": "verify",
+      "round": 1,
+      "tokens": 29700,
+      "usd": null
+    }
+  ],
+  "parent_run": null,
+  "skip": [],
+  "history": [
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": null,
+      "to": "triage",
+      "note": "run created"
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "triage",
+      "to": "spec",
+      "note": ""
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "spec",
+      "to": "checkpoint-1",
+      "note": ""
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "checkpoint-1",
+      "to": "implement",
+      "note": "spec approved"
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "implement",
+      "to": "review",
+      "note": ""
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "review",
+      "to": "verify",
+      "note": ""
+    },
+    {
+      "at": "2026-12-15T01:22:21Z",
+      "from": "verify",
+      "to": "checkpoint-2",
+      "note": ""
+    }
+  ]
+}
