@@ -8,3 +8,4 @@
 - [Settings](settings.md): every `git config factory.*` setting and environment variable, and notifications.
 - [Measuring and learning](learning.md): the run ledger, retros and learnings, and signals after merge.
 - [Development](development.md): tests, CI, evals, and what this version doesn't do.
+- [Examples](../examples/README.md): a strong spec, a weak spec with notes on why it's weak, and a sample run folder.
