@@ -110,6 +110,7 @@ Any of `triage`, `spec`, `checkpoint-1`, `review`, `verify`, `checkpoint-2`, or 
 | [Settings](docs/settings.md) | Every `factory.*` setting, and notifications |
 | [Measuring and learning](docs/learning.md) | Run stats, retros and learnings, signals after merge |
 | [Development](docs/development.md) | Tests, CI, and evals |
+| [Examples](examples/README.md) | A strong spec, a weak one and why, and a sample run folder |
 
 ---
 

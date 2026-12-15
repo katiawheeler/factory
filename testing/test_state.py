@@ -1096,6 +1096,20 @@ else: sys.exit(1)
         self.assertIn("spec.md invalid", out["question"])
         self.assertIn("'## Done when'", out["question"])
 
+    def test_examples_pass_or_fail_check_spec_as_documented(self):
+        examples = Path(__file__).resolve().parent.parent / "examples"
+        run = examples / "run" / "20261214-count-words-whitespace"
+        for spec in (examples / "specs/strong-spec.md", run / "spec.md"):
+            self.run_state("check-spec", str(spec))
+        err = self.run_state("check-spec", str(examples / "specs/weak-spec.md"), ok=False).stderr
+        listed = (examples / "README.md").read_text().split("```text\n", 1)[1].split("```", 1)[0]
+        self.assertEqual(err.split("\n", 1)[1], listed)
+        folder = self.repo / ".factory/runs" / self.id
+        for name in ("spec.md", "verification.md"):
+            shutil.copy(run / name, folder / name)
+        result = json.loads(self.run_state("check-verification", self.id).stdout)
+        self.assertEqual((result["verdict"], len(result["results"])), ("pass", 5))
+
     def test_verification_accepts_adaptive_spec(self):
         folder = self.repo / ".factory/runs" / self.id
         (folder / "spec.md").write_text(

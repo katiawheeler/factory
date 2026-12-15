@@ -1,0 +1,1 @@
+Bug: python3 -m textstat words 'a  b  c' prints 5, but there are 3 words. Word counts are wrong whenever words are separated by more than one space, by tabs, or by newlines, and an empty string counts as 1 word.
