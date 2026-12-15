@@ -33,7 +33,12 @@ def triage(folder, s, n):
 
 
 def spec(folder, s, n):
-    return f"# Spec: fix\n\nRound: {n}\n\n## Acceptance criteria\n- [ ] AC1: fixed. **Verify by:** run it\n"
+    revision = "\n## Changes from previous round\nApplied the feedback.\n" if n > 1 else ""
+    return (f"# Spec: fix\n\nRound: {n}\n\n## Summary\nFix textstat.\n\n"
+            "## Acceptance criteria\n- AC1: fixed. **Verify by:** T1\n\n## Approach\nEdit textstat.\n\n"
+            "## Out of scope\nNone.\n\n## Test plan\n- T1: `python -m pytest`\n\n"
+            "## Done when\nAC1 is verified and the suite passes.\n\n## Risks\nNone.\n\n"
+            f"## Open questions\nNone.\n{revision}")
 
 
 def implement(folder, s, n):

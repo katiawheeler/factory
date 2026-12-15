@@ -28,6 +28,9 @@ Usage:
                                          stages; prints the round. Refuses a loop past its cap
   state.py set <run-id> <field> <value>  set a top-level field (e.g. pr_url, report_url, thread_url)
   state.py feedback <run-id> <heading>   append stdin to feedback.md under "## <heading>"
+  state.py check-spec <run-id|spec.md>   check a spec against the template in stages/spec.md: sections and
+                                         their order, criteria as "- ACn: ... **Verify by:** ...", each linked
+                                         to a command or a test plan item; prints the problems and exits 1
   state.py check-verification <run-id>    validate criterion and suite results
   state.py pr-report <run-id> [--no-media]
                                          write pr-report.md, the PR comment with spec,
@@ -595,7 +598,7 @@ def verification_results(folder, s=None):
         verification = (folder / "verification.md").read_text()
     except OSError as exc:
         raise Invalid(f"verification input missing or unreadable: {exc.filename}")
-    expected = re.findall(r"^- \[[ xX]\] (AC\d+):", spec, re.MULTILINE)
+    expected = list(spec_criteria(spec))
     if (not expected and not no_spec) or len(expected) != len(set(expected)):
         raise Invalid("spec must contain unique acceptance criteria named AC1, AC2, ...")
     verdicts = re.findall(r"^Verdict: (\S+)$", verification, re.MULTILINE)
@@ -714,8 +717,151 @@ def media_section(folder, criteria, attach):
     return out, [p.relative_to(folder).as_posix() for p in uploads]
 
 
+# A criterion is "- ACn: ... **Verify by:** ...". Older specs used a "- [ ] " checkbox; those are still read so a
+# run in flight keeps working, but check-spec asks for the plain form.
+CRITERION = re.compile(r"^- (?:\[[ xX]\] )?(AC\d+): *(.*?)(?: *\*\*Verify by:\*\*.*)?$", re.MULTILINE)
+SPEC_SECTIONS = ("Summary", "Acceptance criteria", "Approach", "Out of scope", "Test plan", "Done when", "Risks",
+                 "Open questions")
+SPEC_REVISION_SECTION = "Changes from previous round"
+SPEC_NEEDS_CONTENT = {"Summary", "Acceptance criteria", "Test plan", "Done when"}
+VAGUE = re.compile(r"\b(?:works?|behaves?|functions?) (?:correctly|properly|as expected|fine)\b", re.IGNORECASE)
+
+
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def without_fences(text):
+    """The text with every fenced code block (``` or ~~~) blanked, line count kept, so headings and
+    example criteria inside a code sample aren't read as part of the spec's structure."""
+    out, fence = [], None
+    for line in text.splitlines():
+        m = FENCE.match(line)
+        if fence is None:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+                out.append("")
+                continue
+            out.append(line)
+            continue
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+            fence = None
+        out.append("")
+    return "\n".join(out)
+
+
 def spec_criteria(spec):
-    return dict(re.findall(r"^- \[[ xX]\] (AC\d+): *(.*?)(?: *\*\*Verify by:\*\*.*)?$", spec, re.MULTILINE))
+    """{ACn: text} for the criteria in the Acceptance criteria section, ignoring fenced code."""
+    body = dict(spec_sections(spec)).get("Acceptance criteria", "")
+    return dict(CRITERION.findall(body))
+
+
+def spec_sections(spec):
+    """[(heading, body)] for each "## " heading, in order, ignoring headings inside fenced code."""
+    parts = re.split(r"^## +(.+?) *$", without_fences(spec), flags=re.MULTILINE)
+    return [(parts[i], parts[i + 1].strip()) for i in range(1, len(parts), 2)]
+
+
+def spec_problems(spec):
+    """Every way spec.md departs from the template in stages/spec.md; an empty list means it follows it."""
+    problems = []
+    lines = [line for line in spec.splitlines() if line.strip()]
+    if not lines or not re.match(r"^# Spec: *\S", lines[0]):
+        problems.append("the first line must be '# Spec: <short title>'")
+    rnd = re.search(r"^Round: *(\d+) *$", without_fences(spec), re.MULTILINE)
+    if not rnd:
+        problems.append("it needs a 'Round: <N>' line under the title")
+    sections = spec_sections(spec)
+    names = [name for name, _ in sections]
+    bodies = dict(sections)
+    for name in SPEC_SECTIONS + (SPEC_REVISION_SECTION,):
+        if names.count(name) > 1:
+            problems.append(f"'## {name}' appears more than once")
+    missing = [name for name in SPEC_SECTIONS if name not in names]
+    if missing:
+        problems.append("missing required sections: " + ", ".join(f"'## {name}'" for name in missing))
+    present = [name for name in names if name in SPEC_SECTIONS]
+    if present != [name for name in SPEC_SECTIONS if name in present]:
+        problems.append("required sections are out of order; the order is " + ", ".join(SPEC_SECTIONS))
+    if "Acceptance criteria" in names and "Approach" in names:
+        lo, hi = names.index("Acceptance criteria"), names.index("Approach")
+        for i, name in enumerate(names):
+            if name in SPEC_SECTIONS or name == SPEC_REVISION_SECTION:
+                continue
+            if not lo < i < hi:
+                problems.append(f"extra section '## {name}' must sit between '## Acceptance criteria' and '## Approach'")
+    if SPEC_REVISION_SECTION in names and names[-1] != SPEC_REVISION_SECTION:
+        problems.append(f"'## {SPEC_REVISION_SECTION}' must be the last section")
+    for name in SPEC_SECTIONS:
+        body = bodies.get(name)
+        if body is None:
+            continue
+        if not body:
+            problems.append(f"'## {name}' is empty; write 'None.' if there is nothing to say")
+        elif name in SPEC_NEEDS_CONTENT and body.rstrip(".").lower() == "none":
+            problems.append(f"'## {name}' can't be 'None.'")
+    if rnd and int(rnd.group(1)) > 1 and not bodies.get(SPEC_REVISION_SECTION):
+        problems.append(f"a revision round needs '## {SPEC_REVISION_SECTION}' saying how each piece of feedback "
+                        "was addressed")
+    tests = re.findall(r"^- (T\d+):", bodies.get("Test plan", ""), re.MULTILINE)
+    if len(tests) != len(set(tests)):
+        problems.append("test plan items must have unique IDs (T1, T2, ...)")
+    problems += criteria_problems(bodies.get("Acceptance criteria", ""), set(tests))
+    return problems
+
+
+def criteria_problems(body, tests):
+    problems, criteria = [], []
+    for line in without_fences(body).splitlines():
+        if not line.strip() or (line[:1].isspace() and criteria):
+            if line.strip():
+                criteria[-1][1] += " " + line.strip()  # an indented line continues the criterion above it
+            continue
+        if re.match(r"^- \[[ xX]\] AC\d+:", line):
+            problems.append(f"drop the checkbox: write '- {line.split('] ', 1)[1].split(':')[0]}: ...', not '- [ ] ...'")
+            line = "- " + line.split("] ", 1)[1]
+        m = re.match(r"^- (AC\d+): *(.*)$", line)
+        if not m:
+            problems.append(f"every line in '## Acceptance criteria' must be a criterion '- ACn: ...'; found: {line[:60]}")
+            continue
+        criteria.append([m.group(1), m.group(2), "**Verify by:**" in m.group(2)])
+    if not criteria:
+        problems.append("it has no acceptance criteria ('- AC1: <observable behavior>. **Verify by:** ...')")
+    ids = [c[0] for c in criteria]
+    if ids and ids != [f"AC{i}" for i in range(1, len(ids) + 1)]:
+        problems.append(f"criteria must be numbered AC1, AC2, ... in order; found {', '.join(ids)}")
+    for name, text, on_first_line in criteria:
+        what, sep, how = text.partition("**Verify by:**")
+        if not sep or not on_first_line:
+            problems.append(f"{name} has no '**Verify by:**' on its first line")
+            continue
+        if not what.strip():
+            problems.append(f"{name} doesn't say what behavior it checks")
+        if VAGUE.search(what):
+            problems.append(f"{name} isn't observable ('{VAGUE.search(what).group(0)}'); name the output, state, or "
+                            "result to check")
+        refs = re.findall(r"\bT\d+\b", how)
+        unknown = [ref for ref in refs if ref not in tests]
+        if unknown:
+            problems.append(f"{name} links to {', '.join(unknown)}, which the test plan doesn't list as '- Tn: ...'")
+        if not refs and not re.search(r"`[^`]+`", how):
+            problems.append(f"{name}'s Verify by needs a command in backticks or a test plan item (T1, T2, ...)")
+    return problems
+
+
+def cmd_check_spec(target):
+    """Check a run's spec.md, or a spec file given by path, against the template."""
+    path = Path(target)
+    if not (path.suffix == ".md" and path.is_file()):
+        run, _ = load(target)
+        path = run.parent / "spec.md"
+        if not path.exists():
+            die(f"no spec.md in {run.parent}")
+    text = path.read_text()
+    problems = spec_problems(text)
+    if problems:
+        die(f"{path} doesn't follow the spec template:\n" + "\n".join(f"- {p}" for p in problems))
+    print(json.dumps({"spec": str(path), "criteria": list(spec_criteria(text)),
+                      "test_plan": re.findall(r"^- (T\d+):", dict(spec_sections(text)).get("Test plan", ""), re.MULTILINE)}))
 
 
 def spec_approval(s):
@@ -1940,8 +2086,9 @@ class Driver:
             self.advance("checkpoint-1", "triage questions" if verdict == "needs-human" else "triage rejected")
 
     def after_spec(self, text, _):
-        if not spec_criteria(text):
-            return self.fix("spec", "it has no acceptance criteria (`- [ ] AC1: ... **Verify by:** ...`)")
+        problems = spec_problems(text)
+        if problems:
+            return self.fix("spec", "it doesn't follow the spec template (`check-spec`): " + "; ".join(problems))
         spec = self.folder / "spec.md"
         if "checkpoint-1" in skip_setting(self.s):
             self.advance("implement")
@@ -2322,7 +2469,7 @@ def cmd_answer(run_id, text, to=None, source=None):
 COMMANDS = {
     "new": (cmd_new, 2), "list": (cmd_list, 0), "show": (None, 1), "get": (cmd_get, 2),
     "advance": (cmd_advance, 2), "set": (cmd_set, 3), "feedback": (cmd_feedback, 2),
-    "check-verification": (cmd_check_verification, 1), "pr-report": (cmd_pr_report, 1),
+    "check-verification": (cmd_check_verification, 1), "check-spec": (cmd_check_spec, 1), "pr-report": (cmd_pr_report, 1),
     "release": (cmd_release, 1), "pr-status": (cmd_pr_status, 1), "inbox": (cmd_inbox, 1),
     "checkpoint-post": (cmd_checkpoint_post, 1), "pr-update": (cmd_pr_update, 1), "usage": (cmd_usage, 3), "stats": (cmd_stats, 0),
     "policy": (cmd_policy, 1), "learn": (cmd_learn, 1), "signals": (cmd_signals, 0), "seen": (cmd_seen, 1), "approval": (cmd_approval, 1),

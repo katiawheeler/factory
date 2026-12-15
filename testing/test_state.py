@@ -212,7 +212,7 @@ class StateTest(unittest.TestCase):
         self.git("config", "factory.skip", "checkpoint-2")
         folder = self.repo / ".factory/runs" / self.id
         self.advance("spec", "checkpoint-1", "implement", "review", "verify")
-        (folder / "spec.md").write_text("## Acceptance criteria\n- [ ] AC1: first\n")
+        (folder / "spec.md").write_text("## Acceptance criteria\n- AC1: first\n")
         verification = folder / "verification.md"
         verification.write_text("Verdict: fail\nSuite: fail\n### AC1: first\nResult: failed\n")
         self.assertIn("verification did not pass", self.run_state("advance", self.id, "ship", ok=False).stderr)
@@ -457,7 +457,7 @@ else:
         self.assertIn("no thread_url", self.run_state("checkpoint-post", self.id, ok=False).stderr)
         self.run_state("set", self.id, "thread_url", "https://github.com/o/r/issues/3")
         self.assertIn("postCheckpoints", self.run_state("checkpoint-post", self.id, ok=False).stderr)
-        (folder / "spec.md").write_text("# Spec: blue\n\n## Acceptance criteria\n- [ ] AC1: it is blue\n")
+        (folder / "spec.md").write_text("# Spec: blue\n\n## Acceptance criteria\n- AC1: it is blue\n")
         self.git("config", "factory.postCheckpoints", "true")
         self.run_state("advance", self.id, "spec", "revise")
         self.assertIn(f"checkpoint-post {self.id}", self.run_state("advance", self.id, "checkpoint-1").stdout)
@@ -466,7 +466,7 @@ else:
         self.assertEqual(out[2], f"fallback: gh api repos/o/r/issues/3/comments -F body=@{folder / 'checkpoint-post.md'} --jq .html_url")
         post = (folder / "checkpoint-post.md").read_text()
         self.assertTrue(post.startswith(f"<!-- factory-checkpoint: {self.id} checkpoint-1 -->"))
-        self.assertIn("# Spec: blue\n\n## Acceptance criteria\n- [ ] AC1: it is blue\n", post)
+        self.assertIn("# Spec: blue\n\n## Acceptance criteria\n- AC1: it is blue\n", post)
         self.assertIn("`/factory approve`", post)
 
     def test_checkpoint_post_on_the_pr_needs_no_opt_in(self):
@@ -526,7 +526,7 @@ else:
     def policy_run(self, size="S", kind="bug", questions="None.", verdict="proceed"):
         folder = self.repo / ".factory/runs" / self.id
         (folder / "triage.md").write_text(f"# Triage\n\nVerdict: {verdict}\n\n## Classification\nType: {kind}\nSize: {size}\n")
-        (folder / "spec.md").write_text("# Spec: x\n\n## Acceptance criteria\n- [ ] AC1: works\n\n"
+        (folder / "spec.md").write_text("# Spec: x\n\n## Acceptance criteria\n- AC1: works\n\n"
                                         f"## Approach\nDo it.\n\n## Open questions\n{questions}\n")
         self.advance("spec")
 
@@ -799,7 +799,7 @@ else: sys.exit(1)
     def report_run(self):
         folder = self.repo / ".factory/runs" / self.id
         (folder / "spec.md").write_text("# Spec: x\n\n## Acceptance criteria\n"
-                                        "- [ ] AC1: Login works | fast. **Verify by:** run it\n- [ ] AC2: Errors show\n")
+                                        "- AC1: Login works | fast. **Verify by:** run it\n- AC2: Errors show\n")
         (folder / "verification.md").write_text("Verdict: fail\nSuite: pass\n### AC1: a\nResult: verified\n"
                                                 "### AC2: b\nResult: unverifiable\n")
         (folder / "review.md").write_text("# Review\n\nVerdict: approve\n")
@@ -1007,7 +1007,7 @@ else: sys.exit(1)
     def test_pr_report_fits_comment_limit_and_tolerates_bad_verification(self):
         folder = self.repo / ".factory/runs" / self.id
         self.run_state("set", self.id, "pr_url", "https://github.com/o/r/pull/7")
-        (folder / "spec.md").write_text("## Acceptance criteria\n- [ ] AC1: x\n" + "s" * 50000)
+        (folder / "spec.md").write_text("## Acceptance criteria\n- AC1: x\n" + "s" * 50000)
         (folder / "verification.md").write_text("garbage\n" + "v" * 50000)
         self.run_state("pr-report", self.id, env=self.fake_gh(False))
         report = (folder / "pr-report.md").read_text()
@@ -1022,7 +1022,7 @@ else: sys.exit(1)
 
     def test_verification_requires_each_criterion_and_passing_suite(self):
         folder = self.repo / ".factory/runs" / self.id
-        (folder / "spec.md").write_text("## Acceptance criteria\n- [ ] AC1: first\n- [ ] AC2: second\n")
+        (folder / "spec.md").write_text("## Acceptance criteria\n- AC1: first\n- AC2: second\n")
         verification = folder / "verification.md"
         verification.write_text("Verdict: pass\nSuite: pass\n### AC1: first\nResult: verified\n"
                                 "### AC1: duplicate\nResult: verified\n")
@@ -1042,11 +1042,93 @@ else: sys.exit(1)
         result = json.loads(self.run_state("check-verification", self.id).stdout)
         self.assertEqual(result["results"], {"AC1": "verified", "AC2": "verified"})
 
+    def test_verification_still_reads_checkbox_criteria(self):
+        folder = self.repo / ".factory/runs" / self.id
+        (folder / "spec.md").write_text("## Acceptance criteria\n- [ ] AC1: first. **Verify by:** `ls`\n"
+                                        "- [x] AC2: second\n")
+        (folder / "verification.md").write_text("Verdict: pass\nSuite: pass\n### AC1: first\nResult: verified\n"
+                                                "### AC2: second\nResult: verified\n")
+        result = json.loads(self.run_state("check-verification", self.id).stdout)
+        self.assertEqual(result["results"], {"AC1": "verified", "AC2": "verified"})
+
+    def test_check_spec_accepts_the_template(self):
+        folder = self.repo / ".factory/runs" / self.id
+        (folder / "spec.md").write_text(self.spec(1))
+        out = json.loads(self.run_state("check-spec", self.id).stdout)
+        self.assertEqual((out["criteria"], out["test_plan"]), (["AC1", "AC2"], ["T1"]))
+        loose = self.repo.parent / f"{self.repo.name}-spec.md"
+        self.addCleanup(loose.unlink, missing_ok=True)
+        loose.write_text(self.spec(2).replace("## Approach", "## Root cause\nA bug.\n\n## Approach"))
+        self.assertEqual(json.loads(self.run_state("check-spec", str(loose)).stdout)["spec"], str(loose))
+
+    def test_check_spec_lists_every_problem(self):
+        folder = self.repo / ".factory/runs" / self.id
+        (folder / "spec.md").write_text(
+            "# Spec: x\n\n## Summary\nStuff.\n\n## Acceptance criteria\n- [ ] AC1: it works correctly. "
+            "**Verify by:** run it\n- AC3: fast. **Verify by:** T9\n- AC4: no verify\n\n## Approach\nDo it.\n\n"
+            "## Notes\nLate extra.\n\n## Test plan\n\n## Out of scope\nNone.\n\n## Risks\nNone.\n")
+        err = self.run_state("check-spec", self.id, ok=False).stderr
+        for problem in ("needs a 'Round: <N>' line", "missing required sections: '## Done when', '## Open questions'",
+                        "out of order", "extra section '## Notes' must sit between", "'## Test plan' is empty",
+                        "drop the checkbox", "numbered AC1, AC2, ... in order; found AC1, AC3, AC4",
+                        "AC1 isn't observable ('works correctly')", "AC1's Verify by needs a command in backticks",
+                        "AC3 links to T9", "AC4 has no '**Verify by:**'"):
+            self.assertIn(problem, err)
+        (folder / "spec.md").write_text(self.spec(2).replace("## Changes from previous round", "## Old"))
+        err = self.run_state("check-spec", self.id, ok=False).stderr
+        self.assertIn("a revision round needs '## Changes from previous round'", err)
+        (folder / "spec.md").write_text(self.spec(1).replace("AC1 and AC2 are verified and the suite passes.", "None."))
+        self.assertIn("'## Done when' can't be 'None.'", self.run_state("check-spec", self.id, ok=False).stderr)
+        self.assertIn("error: no run", self.run_state("check-spec", "nope", ok=False).stderr)
+
+    def test_check_spec_ignores_headings_inside_fenced_code(self):
+        folder = self.repo / ".factory/runs" / self.id
+        for fence in ("```", "~~~"):
+            example = (f"## Approach\nWrite the file like this:\n\n{fence}markdown\n# Spec: example\nRound: 9\n"
+                       f"## Summary\nExample.\n## Done when\nExample.\n## Risks\nNone.\n{fence}\n\n## Out of scope")
+            (folder / "spec.md").write_text(self.spec(1).replace("## Approach\nUse split().\n\n## Out of scope", example))
+            out = json.loads(self.run_state("check-spec", self.id).stdout)
+            self.assertEqual(out["criteria"], ["AC1", "AC2"], fence)
+
+    def test_criteria_come_only_from_the_acceptance_criteria_section(self):
+        folder = self.repo / ".factory/runs" / self.id
+        spec = self.spec(1).replace("## Approach\nUse split().", "## Approach\nUse split(). A sample criterion:\n\n"
+                                    "```markdown\n- AC3: example only\n```\n\n- AC4: also an example")
+        (folder / "spec.md").write_text(spec)
+        self.assertEqual(json.loads(self.run_state("check-spec", self.id).stdout)["criteria"], ["AC1", "AC2"])
+        (folder / "verification.md").write_text("Verdict: pass\nSuite: pass\n### AC1: counts words\nResult: verified\n"
+                                                "### AC2: empty is 0\nResult: verified\n")
+        result = json.loads(self.run_state("check-verification", self.id).stdout)
+        self.assertEqual(result["results"], {"AC1": "verified", "AC2": "verified"})
+
+    def test_check_spec_wants_verify_by_on_the_criterion_line(self):
+        folder = self.repo / ".factory/runs" / self.id
+        spec = self.spec(1).replace("- AC2: empty is 0. **Verify by:** `python -m textstat stats empty.txt`",
+                                    "- AC2: empty is 0.\n  **Verify by:** `python -m textstat stats empty.txt`")
+        (folder / "spec.md").write_text(spec)
+        self.assertIn("AC2 has no '**Verify by:**' on its first line",
+                      self.run_state("check-spec", self.id, ok=False).stderr)
+
+    def test_a_spec_that_fails_check_spec_goes_back_to_spec_once_then_blocks(self):
+        self.step()
+        self.write("triage.md", self.TRIAGE)
+        self.step()
+        self.write("spec.md", self.spec(1).replace("- AC2:", "- [ ] AC2:"))
+        out = self.step()
+        self.assertEqual((out["action"], out["stage"], out["round"]), ("dispatch", "spec", 1))
+        self.assertIn("Fix from the orchestrator: your last spec.md can't be used: it doesn't follow the spec "
+                      "template (`check-spec`): drop the checkbox", out["prompt"])
+        self.write("spec.md", self.spec(1).replace("## Done when", "## Finished when"))
+        out = self.step()
+        self.assertEqual((out["kind"], out["raised_by"]), ("blocked", "spec"))
+        self.assertIn("spec.md invalid", out["question"])
+        self.assertIn("'## Done when'", out["question"])
+
     def test_verification_accepts_adaptive_spec(self):
         folder = self.repo / ".factory/runs" / self.id
         (folder / "spec.md").write_text(
             "# Spec: adaptive\n\nRound: 1\n\n## Summary\nFix a bug.\n\n"
-            "## Acceptance criteria\n- [ ] AC1: first. **Verify by:** run it\n- [ ] AC2: second. **Verify by:** read it\n\n"
+            "## Acceptance criteria\n- AC1: first. **Verify by:** run it\n- AC2: second. **Verify by:** read it\n\n"
             "## Root cause\nThe parser drops a line.\n\n"
             "```mermaid\nflowchart LR\n  A[\"parse (CHANGED)\"] --> B[\"render\"]\n```\n\n"
             "## Approach\n### Parser\nKeep the line.\n\n## Out of scope\nNone.\n\n## Test plan\nAdd a test.\n\n"
@@ -1064,8 +1146,13 @@ else: sys.exit(1)
 
     @staticmethod
     def spec(n):
-        return (f"# Spec: fix\n\nRound: {n}\n\n## Acceptance criteria\n- [ ] AC1: counts words. **Verify by:** run it\n"
-                f"- [ ] AC2: empty is 0. **Verify by:** run it\n\n## Open questions\nNone.\n")
+        revision = "\n## Changes from previous round\nApplied the feedback.\n" if n > 1 else ""
+        return (f"# Spec: fix\n\nRound: {n}\n\n## Summary\nCount words on any whitespace.\n\n"
+                "## Acceptance criteria\n- AC1: counts words. **Verify by:** T1\n"
+                "- AC2: empty is 0. **Verify by:** `python -m textstat stats empty.txt`\n\n"
+                "## Approach\nUse split().\n\n## Out of scope\nNone.\n\n## Test plan\n- T1: test_words\n\n"
+                "## Done when\nAC1 and AC2 are verified and the suite passes.\n\n## Risks\nNone.\n\n"
+                f"## Open questions\nNone.\n{revision}")
 
     @staticmethod
     def verification(n, verdict="pass", suite="pass", ac2="verified"):
@@ -1146,7 +1233,7 @@ else: sys.exit(1)
         self.assertEqual((out["stage"], out["round"], out["did"]), ("spec", 2, ["checkpoint-1 → spec: revise"]))
         self.write("spec.md", self.spec(1))
         self.assertEqual(self.step()["action"], "dispatch")  # a round 1 spec isn't round 2's output
-        revised_spec = self.spec(2).replace("## Open questions", "Revised requirement.\n\n## Open questions")
+        revised_spec = self.spec(2).replace("## Risks", "Revised requirement.\n\n## Risks")
         self.write("spec.md", revised_spec)
         checkpoint = self.step()
         self.assertEqual((checkpoint["kind"], checkpoint["spec_text"]), ("spec-approval", revised_spec))

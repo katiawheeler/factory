@@ -43,6 +43,7 @@ All state lives in `<main checkout>/.factory/runs/<run-id>/`, and each run works
 | `STATE set <id> input_summary "<one line>"` | `next` fills the summary from triage; set it when you can say it better. |
 | `STATE advance <id> blocked "<reason>"` | The escape hatch, for when something outside a stage goes wrong (see `guides/ship.md`). It refuses moves the loop doesn't make, including a loop past its cap. |
 | `STATE stats [<id>]` | Time, rounds, revisions, caps hit, outcomes, and cost. |
+| `STATE check-spec <id>` | Checks `spec.md` against the template; `next` runs the same check and sends a failing spec back to the spec stage. |
 | Others | `pr-report`, `pr-update`, and `approval` are in `guides/ship.md`; `checkpoint-post` in `guides/github.md`; `signals` in `guides/signals.md`. |
 
 ## Step 0: Parse arguments
