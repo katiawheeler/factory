@@ -1081,6 +1081,34 @@ else: sys.exit(1)
         self.assertIn("'## Done when' can't be 'None.'", self.run_state("check-spec", self.id, ok=False).stderr)
         self.assertIn("error: no run", self.run_state("check-spec", "nope", ok=False).stderr)
 
+    def test_check_spec_ignores_headings_inside_fenced_code(self):
+        folder = self.repo / ".factory/runs" / self.id
+        for fence in ("```", "~~~"):
+            example = (f"## Approach\nWrite the file like this:\n\n{fence}markdown\n# Spec: example\nRound: 9\n"
+                       f"## Summary\nExample.\n## Done when\nExample.\n## Risks\nNone.\n{fence}\n\n## Out of scope")
+            (folder / "spec.md").write_text(self.spec(1).replace("## Approach\nUse split().\n\n## Out of scope", example))
+            out = json.loads(self.run_state("check-spec", self.id).stdout)
+            self.assertEqual(out["criteria"], ["AC1", "AC2"], fence)
+
+    def test_criteria_come_only_from_the_acceptance_criteria_section(self):
+        folder = self.repo / ".factory/runs" / self.id
+        spec = self.spec(1).replace("## Approach\nUse split().", "## Approach\nUse split(). A sample criterion:\n\n"
+                                    "```markdown\n- AC3: example only\n```\n\n- AC4: also an example")
+        (folder / "spec.md").write_text(spec)
+        self.assertEqual(json.loads(self.run_state("check-spec", self.id).stdout)["criteria"], ["AC1", "AC2"])
+        (folder / "verification.md").write_text("Verdict: pass\nSuite: pass\n### AC1: counts words\nResult: verified\n"
+                                                "### AC2: empty is 0\nResult: verified\n")
+        result = json.loads(self.run_state("check-verification", self.id).stdout)
+        self.assertEqual(result["results"], {"AC1": "verified", "AC2": "verified"})
+
+    def test_check_spec_wants_verify_by_on_the_criterion_line(self):
+        folder = self.repo / ".factory/runs" / self.id
+        spec = self.spec(1).replace("- AC2: empty is 0. **Verify by:** `python -m textstat stats empty.txt`",
+                                    "- AC2: empty is 0.\n  **Verify by:** `python -m textstat stats empty.txt`")
+        (folder / "spec.md").write_text(spec)
+        self.assertIn("AC2 has no '**Verify by:**' on its first line",
+                      self.run_state("check-spec", self.id, ok=False).stderr)
+
     def test_a_spec_that_fails_check_spec_goes_back_to_spec_once_then_blocks(self):
         self.step()
         self.write("triage.md", self.TRIAGE)
