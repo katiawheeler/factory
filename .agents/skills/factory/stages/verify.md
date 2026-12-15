@@ -90,7 +90,7 @@ Edge case tried: <what> → <result>
 <Reproduction steps for each failure.>
 ```
 
-The header, everything above the first `##`, follows the factory's standard form (see "Stage output headers" in the repo's docs/how-it-works.md): `Round:` copied from your dispatch prompt, then `Verdict:` and `Suite:`, each with exactly one of its values, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
+The header, everything above the first `##`, follows the factory's standard form: `Round:` copied from your dispatch prompt, then `Verdict:` and `Suite:`, each with exactly one of its values, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
 
 Every criterion gets one `### ACn:` heading and one `Result:` line, starting at column 0 with exactly one of the three words. `state.py check-verification` validates these fields, so put explanations in Evidence rather than on the result lines.
 

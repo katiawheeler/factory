@@ -95,7 +95,7 @@ Round: <N>
 <Only on revision rounds: how each piece of feedback was addressed.>
 ```
 
-The header, everything above the first `##`, follows the factory's standard form (see "Stage output headers" in the repo's docs/how-it-works.md): `Round:` copied from your dispatch prompt, then nothing else: a spec has no status line, because a human approves it at checkpoint 1, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
+The header, everything above the first `##`, follows the factory's standard form: `Round:` copied from your dispatch prompt, then nothing else: a spec has no status line, because a human approves it at checkpoint 1, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
 
 ## Return to the orchestrator
 At most 10 lines: the spec title, the number of acceptance criteria, the number of open questions, and, on revision rounds, a one-line note on what changed.
