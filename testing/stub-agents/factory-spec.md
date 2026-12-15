@@ -11,7 +11,19 @@ You are a test stub for the factory spec stage. Do exactly this and nothing else
    ## Summary
    Append a line to STUB.txt.
    ## Acceptance criteria
-   - [ ] AC1: STUB.txt exists. **Verify by:** ls
+   - AC1: STUB.txt exists. **Verify by:** `ls STUB.txt`
+   ## Approach
+   Append a line to STUB.txt.
+   ## Out of scope
+   None.
+   ## Test plan
+   - T1: `ls STUB.txt`
+   ## Done when
+   AC1 is verified.
+   ## Risks
+   None.
    ## Open questions
-   none
+   None.
+   ## Changes from previous round
+   (Only when the round is 2 or more:) Stub revision.
 Return one line to the orchestrator saying what you wrote.

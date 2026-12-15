@@ -11,7 +11,7 @@ That is the default. A repo, or the person starting a run, can opt in to skippin
 | Stage | Output | Human decision | Skippable with `--skip` or `factory.skip` |
 |---|---|---|---|
 | Triage | `triage.md` with resolved input, risks, questions, and verdict | Clarify or override if needed | `triage` |
-| Spec | `spec.md` with testable acceptance criteria, open questions, and diagrams where they help | Checkpoint 1: approve or request a revision; the human may edit `spec.md` directly | `spec` (skips checkpoint 1 too), or just `checkpoint-1` |
+| Spec | `spec.md` with testable acceptance criteria, each linked to a command or test plan item, a "Done when" line, open questions, and diagrams where they help; `state.py check-spec` must pass | Checkpoint 1: approve or request a revision; the human may edit `spec.md` directly | `spec` (skips checkpoint 1 too), or just `checkpoint-1` |
 | Implement | Code commits and `implementation.md` | Steer if blocked | Never |
 | Review | `review.md` with blocking findings and notes | Findings are shown at checkpoint 2 | `review` |
 | Verify | `verification.md` and `evidence/`, with a suite result and one result per criterion | Checkpoint 2: inspect evidence, ship, or send work back | `verify`, and `checkpoint-2` for the approval |
@@ -20,6 +20,16 @@ That is the default. A repo, or the person starting a run, can opt in to skippin
 | Retro | `retro.md`, folded into `.factory/learnings.md` | Proposed repo changes are offered as new runs | Never |
 
 Review gets three consecutive attempts; verification gets three attempts between human checkpoints; PR fix rounds get three between human checkpoints. A cap sends the run to checkpoint 2 with the problem stated. Failed verification returns to implementation, then review, then verification. An environment limitation can go straight to checkpoint 2 with the affected criteria named.
+
+## The spec format
+
+The spec stage writes to a fixed template ([`stages/spec.md`](../.agents/skills/factory/stages/spec.md)). Required sections, in order: Summary, Acceptance criteria, Approach, Out of scope, Test plan, Done when, Risks, and Open questions, plus Changes from previous round on revisions. Problem-specific sections go between Acceptance criteria and Approach. Each criterion is one line:
+
+```markdown
+- AC2: `textstat stats empty.txt` prints `words 0` and exits 0. **Verify by:** T2, and `python -m textstat stats empty.txt`
+```
+
+`state.py check-spec <run-id | path/to/spec.md>` checks all of this and lists every problem. `next` runs it when the spec stage returns: a failing spec goes back to the spec stage once with the problems, and then to a human.
 
 ## Run state
 
