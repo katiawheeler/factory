@@ -27,8 +27,6 @@ from state import (
     spec_criteria,
     verification_results,
 )
-
-
 # GitHub rejects comments over 65536 characters.
 REPORT_LIMIT = 60000
 # Evidence that `gh ... --attach` (gh 2.99+) uploads, with GitHub's per-file size limits.
@@ -36,15 +34,21 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 VIDEO_EXTS = {".mp4", ".mov", ".webm"}
 MAX_BYTES = {"image": 10 * 1024 * 1024, "video": 100 * 1024 * 1024}
 MAX_ATTACHMENTS = 20
+
+
 def gh_can_attach():
     if not shutil.which("gh"):
         return False
     r = subprocess.run(["gh", "pr", "comment", "--help"], capture_output=True, text=True)
     return "--attach" in r.stdout
+
+
 def step_number(p):
     """The step in a flow screenshot's name (AC2-03-banner.png -> 3), or -1 for an unnumbered one."""
     m = re.match(r"AC\d+[-_ .]+0*(\d+)[-_ .]", p.name, re.IGNORECASE)
     return int(m.group(1)) if m else -1
+
+
 def pick_media(files):
     """One screenshot and one recording per criterion, the rest stay in the run folder.
 
@@ -66,6 +70,8 @@ def pick_media(files):
                 flow = [p for p in main if re.fullmatch(r"AC\d+[-_ .]flow", p.stem, re.IGNORECASE)]
                 picked.append(flow[0] if flow else max(main, key=lambda p: (step_number(p), p.name)))
     return sorted(picked)
+
+
 def media_section(folder, criteria, attach):
     """Screenshots and recordings grouped by criterion; returns (markdown lines, paths to attach)."""
     files = sorted(p for p in (folder / "evidence").rglob("*")
@@ -107,6 +113,8 @@ def media_section(folder, criteria, attach):
         out += ["", f"_{len(files) - len(picked)} more screenshots and recordings (earlier steps and edge cases) "
                     "are in the run folder's `evidence/`._"]
     return out, [p.relative_to(folder).as_posix() for p in uploads]
+
+
 def skips_summary(s):
     """The line telling reviewers which stages the run skipped, or nothing."""
     skips = run_skips(s)
@@ -118,6 +126,8 @@ def skips_summary(s):
     if "checkpoint-2" in skips:
         line += f" {SHIP_SKIPPED[0].upper()}{SHIP_SKIPPED[1:]}."
     return [line, ""]
+
+
 def results_summary(folder, s):
     """The verification table, review verdict and rounds, as markdown lines."""
     criteria = spec_criteria(read(folder, "spec.md"))
@@ -150,6 +160,8 @@ def results_summary(folder, s):
     if r.get("land"):
         rounds += f" · PR fixes {r['land']}"
     return out + [rounds, ""]
+
+
 def details_sections(budget, files):
     """Collapsible sections for (title, file name, body), truncated to fit the comment budget."""
     out = []
@@ -167,6 +179,8 @@ def details_sections(budget, files):
         budget -= len(section)
         out.append(section)
     return out
+
+
 def build_pr_report(folder, s, no_media=False):
     """Build a complete report and return its path and selected uploads."""
     if not s.get("pr_url"):
@@ -191,6 +205,8 @@ def build_pr_report(folder, s, no_media=False):
     report = folder / "pr-report.md"
     report.write_text("\n".join(out + tail).rstrip() + "\n")
     return report, uploads
+
+
 def cmd_pr_report(run_id, no_media=False):
     """Publish the current run report to its one PR comment."""
     path, s = load(run_id)
@@ -203,18 +219,24 @@ WRITE_PERMISSIONS = {"admin", "maintain", "write"}
 MARKER = "<!-- factory"
 ANSWER_KEYWORDS = ("approve", "ship", "abort", "pause", "steer")
 COMMAND = re.compile(r"\A\s*/factory(?:\s+|\Z)(.*)\Z", re.DOTALL)
+
+
 def rest_fallback(url, body_file):
     """The same comment through the REST API, for hosts that block the GraphQL API `gh ... comment` uses.
     It posts text only: attachments need `gh pr comment --attach`."""
     owner, repo, _, number = github_thread(url)
     return (f"fallback: gh api repos/{owner}/{repo}/issues/{number}/comments -F body=@{shlex.quote(str(body_file))} "
             "--jq .html_url")
+
+
 def github_thread(url):
     """(owner, repo, kind, number) for an issue or PR URL on github.com."""
     m = GITHUB_URL.match(url or "")
     if not m:
         die(f"not a GitHub issue or pull request URL: {url}")
     return m.group(1), m.group(2), m.group(3), int(m.group(4))
+
+
 def gh(*args, optional=False):
     """Run gh and return its output. Only REST calls: some hosts block GitHub's GraphQL API."""
     if not shutil.which("gh"):
@@ -225,22 +247,32 @@ def gh(*args, optional=False):
             return None
         die(f"gh {' '.join(args[:2])} failed: {r.stderr.strip()[:300]}")
     return r.stdout
+
+
 def gh_items(endpoint, jq=".[]", optional=False):
     """Every item of a paginated GitHub list endpoint, or None if an optional call fails."""
     out = gh("api", "--paginate", endpoint, "--jq", jq, optional=optional)
     return None if out is None else [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
 FACTORY_COMMENT = re.compile(r"\A<!-- factory-(?:pr|run|checkpoint|update):[^\n]*-->")
 UPLOADED_MEDIA = re.compile(
     r"https://(?:github\.com/user-attachments/assets|(?:private-)?user-images\.githubusercontent\.com)/[^\s)]+"
 )
+
+
 def pr_comments(base, number):
     return gh_items(f"{base}/issues/{number}/comments", ".[]")
+
+
 def owned_factory_comments(comments, actor):
     factory = [c for c in comments if FACTORY_COMMENT.search(c.get("body") or "")]
     foreign = [c for c in factory if (c.get("user") or {}).get("login", "").lower() != actor.lower()]
     if foreign:
         die("factory comment belongs to another GitHub actor; cannot edit or remove it")
     return sorted(factory, key=lambda c: (c.get("created_at") or "", c["id"]))
+
+
 def preserve_uploaded_media(body, old_body):
     """Keep GitHub-hosted media links while listing local evidence that an edit cannot upload."""
     # GitHub rewrites local evidence to its attachment hosts. Ordinary HTTP links in the
@@ -264,6 +296,8 @@ def preserve_uploaded_media(body, old_body):
         retained.append(link)
         room -= cost
     return body.rstrip() + heading + "\n\n".join(retained) + "\n" if retained else body
+
+
 def publish_pr_comment(path, s, body_file, uploads=()):
     """Create once or edit the oldest owned Factory issue comment on a PR."""
     owner, repo, kind, number = github_thread(s.get("pr_url"))
@@ -333,6 +367,8 @@ def publish_pr_comment(path, s, body_file, uploads=()):
     s["report_url"] = url
     save(path, s)
     return url
+
+
 def checks_summary(check_runs, statuses):
     """Reduce check runs and commit statuses to pass | fail | pending | none, with failing and pending names."""
     failing, pending = [], []
@@ -348,6 +384,8 @@ def checks_summary(check_runs, statuses):
             pending.append(c["context"])
     ci = "fail" if failing else "pending" if pending else "pass" if check_runs or statuses else "none"
     return ci, failing, pending
+
+
 def review_decision(reviews):
     """GitHub's review decision from the reviews: each reviewer's latest approval or change request counts."""
     latest = {}
@@ -356,6 +394,8 @@ def review_decision(reviews):
             latest[(r.get("user") or {}).get("login")] = r["state"]
     states = set(latest.values())
     return "CHANGES_REQUESTED" if "CHANGES_REQUESTED" in states else "APPROVED" if "APPROVED" in states else None
+
+
 def cmd_pr_status(run_id):
     """What the PR needs from the land stage: merged or closed, red CI, a conflict, or nothing yet."""
     _, s = load(run_id)
@@ -380,6 +420,8 @@ def cmd_pr_status(run_id):
     if statuses is None:
         status["note"] = "commit statuses could not be read; only check runs are counted"
     print(json.dumps(status, indent=2))
+
+
 def inbox_since(s):
     """When the run last took input: entering a human stage, leaving land to fix the PR, or a land
     check that marked what it read with `seen`."""
@@ -390,6 +432,8 @@ def inbox_since(s):
     else:
         since = h[-1]["at"]
     return max(since, s.get("inbox_seen") or since)
+
+
 class Trust:
     """Who may answer a checkpoint: `factory.approvers` if set, otherwise anyone with write access.
 
@@ -415,6 +459,8 @@ class Trust:
                 # The permission lookup isn't available here: trust only the repository's owner.
                 self.cache[owner, repo, login] = association == "OWNER"
         return self.cache[owner, repo, login]
+
+
 def thread_items(url, since):
     """Comments, reviews and inline review comments on an issue or PR, created after `since`."""
     owner, repo, kind, number = github_thread(url)
@@ -440,6 +486,8 @@ def thread_items(url, since):
             item.update(path=c.get("path"), line=c.get("line") or c.get("original_line"))
         out.append((owner, repo, item))
     return out
+
+
 def cmd_inbox(run_id):
     """New human input on GitHub: /factory answers from trusted people, and PR feedback.
 
@@ -450,6 +498,8 @@ def cmd_inbox(run_id):
     if not (s.get("thread_url") or s.get("pr_url")):
         die("no thread_url or pr_url recorded for this run")
     print(json.dumps(inbox(s), indent=2))
+
+
 def inbox(s):
     """The comments `cmd_inbox` prints, as a dict. Dies (SystemExit) when gh fails."""
     urls = list(dict.fromkeys(u for u in (s.get("thread_url"), s.get("pr_url")) if u))
@@ -473,15 +523,21 @@ def inbox(s):
     key = lambda e: e["at"]
     return {"since": since, "threads": urls, "answers": sorted(answers, key=key),
             "feedback": sorted(feedback, key=key), "ignored": sorted(ignored, key=key)}
+
+
 def command_answer(text):
     """A /factory command's answer. A keyword alone on the first line is the whole answer, so a
     signature or footer under `/factory approve` doesn't turn the approval into feedback."""
     text = text.strip()
     first = text.split("\n", 1)[0].strip()
     return first.lower() if first.lower() in ANSWER_KEYWORDS else text
+
+
 def posting_enabled():
     value = os.environ.get("FACTORY_POST_CHECKPOINTS") or git("config", "--get", "factory.postCheckpoints").stdout
     return value.strip().lower() in ("1", "true", "yes", "on")
+
+
 def cmd_checkpoint_post(run_id):
     """The comment that puts the current checkpoint on the issue or PR, answerable with /factory."""
     path, s = load(run_id)
@@ -555,6 +611,8 @@ def cmd_checkpoint_post(run_id):
     noun = "pr" if kind == "pull" else "issue"
     print(f"gh {noun} comment {shlex.quote(target)} --body-file {shlex.quote(str(post))}")
     print(rest_fallback(target, post))
+
+
 def cmd_pr_update(run_id):
     """The PR comment for a pushed fix round: what was addressed and the new verification results."""
     path, s = load(run_id)
@@ -585,6 +643,8 @@ def cmd_pr_update(run_id):
     post.write_text(body.rstrip() + "\n")
     print(post)
     print(publish_pr_comment(path, s, post))
+
+
 def cmd_seen(run_id):
     """Mark every comment so far as read, so the next inbox starts after them."""
     path, s = load(run_id)
