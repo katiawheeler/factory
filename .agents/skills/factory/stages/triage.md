@@ -29,6 +29,7 @@ Do not modify any repository files. Your only write is `triage.md`.
 ```markdown
 # Triage
 
+Round: <N>
 Verdict: proceed | needs-human | reject
 Source: <the GitHub issue or pull request URL the input came from, or none>
 
@@ -52,6 +53,8 @@ Size: S | M | L
 ## Reason
 <Required if the verdict is reject.>
 ```
+
+The header, everything above the first `##`, follows the factory's standard form (see "Stage output headers" in the repo's docs/how-it-works.md): `Round:` copied from your dispatch prompt, then `Verdict:` with exactly one of its values, then `Source:`, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
 
 ## Return to the orchestrator
 At most 10 lines: the verdict, a one-line summary of the work, the size, and the number of open questions.

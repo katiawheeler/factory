@@ -30,3 +30,35 @@ Review gets three consecutive attempts; verification gets three attempts between
 `state.py new` creates the run branch from your current branch and checks it out in `.factory/worktrees/<run-id>/`. Agents work only there, so you can keep editing, leave your tree dirty, and start more runs while one waits at a checkpoint. A run starts from the last commit on your branch; uncommitted changes aren't included. The worktree stays while the PR is open, so PR fix rounds can work in it, and is removed when the PR is merged or closed or the run is aborted. The run branch is kept.
 
 A fresh worktree has no installed dependencies, so the implement and verify stages install them the way the repo documents. Most tools skip dot-directories such as `.factory/`; if one of yours scans it, exclude `.factory/` there. To work in your checkout instead, ask for an in-place run (`state.py new --in-place`), which needs a clean tree and switches your checkout to the run branch.
+
+## Stage output headers
+
+Every stage writes one Markdown file to the run folder, and every one starts the same way: a title, then a header block of `Key: value` lines that `state.py` reads, then `##` sections for people and later stages.
+
+```markdown
+# Review
+
+Round: 2
+Verdict: changes-requested
+
+## Blocking
+...
+```
+
+- **Title:** `# <Stage>`, or `# Spec: <short title>` for a spec.
+- **`Round:`** comes first, copied from the `Round:` line in the stage's dispatch prompt. `next` ignores an output whose round doesn't match the round it dispatched, so a leftover file from an earlier round is never read as new.
+- **The status line** comes next: the one field `next` routes on, with exactly one of the values in the stage's template.
+- **Other header fields** follow, such as `Suite:` or `PR:`.
+- Header lines start at column 0 with no blank lines between them. Explanations go in the sections, never on a header line.
+
+| Stage | Output | Status line | Other header fields |
+|---|---|---|---|
+| Triage | `triage.md` | `Verdict: proceed \| needs-human \| reject` | `Source:` |
+| Spec | `spec.md` | none: a human approves it at checkpoint 1, and `check-spec` checks its shape | |
+| Implement | `implementation.md` | `Status: done \| blocked` | |
+| Review | `review.md` | `Verdict: approve \| changes-requested` | |
+| Verify | `verification.md` | `Verdict: pass \| fail` | `Suite: pass \| fail \| unverifiable` |
+| Land | `land.md` | `Verdict: merged \| closed \| fix \| wait \| needs-human \| abort` | `PR:` |
+| Retro | `retro.md` | `Outcome: merged \| closed \| aborted \| done` (recorded, not routed on) | `Rounds:` |
+
+`Verdict:` is a stage's judgment of the work. Implement uses `Status:` because it reports whether it finished, not a judgment, and retro uses `Outcome:` because it records how the run ended.

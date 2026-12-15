@@ -42,6 +42,7 @@ Don't modify repository files. Your only write is `retro.md`.
 ```markdown
 # Retro
 
+Round: <N>
 Outcome: merged | closed | aborted | done
 Rounds: <from stats>
 
@@ -60,6 +61,8 @@ Rounds: <from stats>
 ## Proposed repo changes
 - <one line each, or None.>
 ```
+
+The header, everything above the first `##`, follows the factory's standard form (see "Stage output headers" in the repo's docs/how-it-works.md): `Round:` copied from your dispatch prompt, then `Outcome:` with exactly one of its values and `Rounds:`, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
 
 Each lesson is one line starting with exactly one of the bracketed categories above. Leave out categories with nothing to say. `state.py learn` reads only the **Learnings** section.
 

@@ -49,5 +49,7 @@ Verdict: approve | changes-requested
 - ...
 ```
 
+The header, everything above the first `##`, follows the factory's standard form (see "Stage output headers" in the repo's docs/how-it-works.md): `Round:` copied from your dispatch prompt, then `Verdict:` with exactly one of its values, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
+
 ## Return to the orchestrator
 At most 10 lines: the verdict, the blocking count, the non-blocking count, and a one-line description of the most serious issue.
