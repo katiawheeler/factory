@@ -42,7 +42,7 @@ Don't modify repository files, push, comment on the PR, or resolve threads. Your
 ```markdown
 # Land
 
-Round: <rounds.land + 1>
+Round: <N>
 Verdict: merged | closed | fix | wait | needs-human | abort
 PR: <url> · state <OPEN|MERGED|CLOSED> · CI <pass|fail|pending|none> · mergeable <MERGEABLE|CONFLICTING|UNKNOWN> · review <decision or none>
 
@@ -58,6 +58,8 @@ PR: <url> · state <OPEN|MERGED|CLOSED> · CI <pass|fail|pending|none> · mergea
 ## Waiting on
 <For wait: pending checks, reviewers who haven't reviewed yet.>
 ```
+
+The header, everything above the first `##`, follows the factory's standard form: `Round:` copied from your dispatch prompt, then `Verdict:` with exactly one of its values, then the `PR:` summary line, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
 
 ## Return to the orchestrator
 At most 10 lines: the verdict, the number of fix items and their sources (e.g. "2 review comments, 1 CI check"), and, for `needs-human`, the question.

@@ -76,7 +76,6 @@ Suite: pass | fail | unverifiable
 ## Acceptance criteria
 ### AC1: <text>
 Result: verified | failed | unverifiable
-(`failed` means the code is wrong. `unverifiable` means this environment can't check it. Say exactly what's missing, e.g. "no display server". If a criterion fails only because of something already broken on `base_branch` and outside the spec's scope, such as a build that fails on the base too, that's `unverifiable`, not `failed`. Show the base failing the same way.)
 Evidence:
     $ <command>
     <trimmed output>
@@ -91,7 +90,15 @@ Edge case tried: <what> → <result>
 <Reproduction steps for each failure.>
 ```
 
-Every criterion gets one `### ACn:` heading and one `Result:` line, starting at column 0 with exactly one of the three words. Mark `Suite: unverifiable` only when the suite cannot run or a failure is confirmed to exist on the base branch outside this spec. The orchestrator validates these fields, so put explanations in Evidence rather than on the result lines.
+The header, everything above the first `##`, follows the factory's standard form: `Round:` copied from your dispatch prompt, then `Verdict:` and `Suite:`, each with exactly one of its values, each line at column 0 with no blank lines between them. Put explanations in the sections below, never on a header line.
+
+Every criterion gets one `### ACn:` heading and one `Result:` line, starting at column 0 with exactly one of the three words. `state.py check-verification` validates these fields, so put explanations in Evidence rather than on the result lines.
+
+**Choosing a result:**
+- `verified`: you exercised the criterion and it holds.
+- `failed`: the code is wrong. Put the reproduction steps under **Failures**.
+- `unverifiable`: this environment can't check it. Say exactly what's missing in Evidence, e.g. "no display server". A criterion that fails only because of something already broken on `base_branch` and outside the spec's scope, such as a build that fails on the base too, is `unverifiable`, not `failed`: show the base failing the same way.
+- `Suite: unverifiable` only when the suite can't run, or a failure is confirmed to exist on the base branch outside this spec.
 
 ## Return to the orchestrator
 At most 10 lines: the verdict, the per-criterion results (for example "AC1 ✓ AC2 ✗ AC3 ✓"), the test suite totals, the number of Playwright flows run, and a one-line reason for any failure.
