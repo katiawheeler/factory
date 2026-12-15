@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Run the software factory loop (triage → spec → implement → review → verify → ship → land) on a ticket, URL, or prompt, pausing for spec and ship approval with human steering available when needed, then carrying the PR through CI and review feedback until it merges or closes, and learning from each finished run. Resume an existing run by passing its run ID, optionally with a checkpoint answer. `signals` checks merged runs for reverts and failures.
-argument-hint: "[--skip <stages>] <ticket | URL | prompt> | <run-id> [approve | ship | abort | <feedback>] | signals | follow-up <run-id> <details> | (empty to list runs)"
+argument-hint: "[--skip <stages>] <ticket | URL | prompt> | <run-id> [approve | ship | steer | pause | abort | <feedback>] | signals | follow-up <run-id> <details> | (empty to list runs)"
 disable-model-invocation: true
 ---
 

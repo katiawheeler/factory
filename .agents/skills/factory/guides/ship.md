@@ -19,11 +19,19 @@ All git commands below run in the run's `repo` (its worktree), not the human's c
 
 **The first ship** opens the PR:
 1. If `pr_url` is already set, reuse it. Otherwise, check for an existing PR with this exact head branch and base branch using the available GitHub tooling. A resumed ship may already have opened its PR before the session died. If one exists, record its URL and do not create another.
-2. If no PR exists, inspect the installed skills available in this session. If an applicable skill is specifically for creating or opening PRs, **use that skill by default**: read its instructions and follow its PR workflow. Give it the repository, exact head and base branches, run ID, spec summary, acceptance criteria, verification summary, and review notes the human accepted. The PR title comes from the spec summary; the body includes those items, plus the lines `STATE approval <id>` prints when they say the spec was auto-approved or ship approval was skipped, so reviewers know what no human looked at. The human's **Ship** answer, or a skipped `checkpoint-2`, already authorizes the push and PR creation. Do not separately hand-roll `git push` or PR creation when the skill handles them. Do not let the PR skill merge or deploy; this factory stops at the PR. A skill for reviewing, monitoring, or merging PRs is not a PR creation skill.
-3. If no applicable PR creation skill is installed, use the available GitHub tooling: `git push -u origin <branch>`, then open the PR against `base_branch` with the title and body above. Whether using a skill or generic tooling, preserve the exact head/base match, avoid a duplicate PR, and get the resulting URL.
-4. If pushing, checking for an existing PR, or opening a PR is unavailable or fails, `STATE advance <id> blocked "shipping failed: <reason>"`, then `STATE next <id>`. Leave the run branch in place.
-5. `STATE set <id> pr_url <url>` once the PR URL is known.
-6. **Publish the run report** so the PR's reviewers see the approved spec and evidence. Run `STATE pr-report <id>` even when `report_url` is set: the publisher checks the PR's comments and updates the canonical factory comment, or creates it on first publication. It records the comment URL itself. On the first publication, supported screenshots and recordings appear inline. If attachment upload fails, the text-only report lists their file names; later edits preserve existing media links and list new files that cannot be attached. If publication fails, surface the error and the path to `pr-report.md`; don't manually post another factory comment. A missing report never blocks shipping.
-7. Print the run ID, the PR link, and the report link, then `STATE next <id>`.
+2. If no PR exists, open one. The human's **Ship** answer, or a skipped `checkpoint-2`, already authorizes the push and the PR.
+   - **Title:** the spec summary.
+   - **Body:** the run ID, spec summary, acceptance criteria, verification summary, the review notes the human accepted, and any lines `STATE approval <id>` prints saying the spec was auto-approved or ship approval was skipped, so reviewers know what no human looked at.
+   - **Head and base:** exactly `<branch>` and `base_branch`.
+
+   Then take the first case that applies:
+   1. **A PR creation skill is installed in this session** (one whose purpose is creating or opening PRs; a skill for reviewing, monitoring, or merging PRs doesn't count): read its instructions and use it by default, giving it the repository, the head and base branches, the title, and the body. Let it do the push and PR creation; don't also run them yourself. Don't let it merge or deploy: the factory stops at the PR.
+   2. **No such skill, but GitHub tooling is available** (`gh` or the agent's GitHub tools): `git push -u origin <branch>`, then open the PR against `base_branch` with the title and body.
+   3. **Pushing, checking for an existing PR, or opening the PR is unavailable or fails:** `STATE advance <id> blocked "shipping failed: <reason>"`, then `STATE next <id>`. Leave the run branch in place, and stop here.
+
+   In cases 1 and 2, don't create a second PR for the same head and base, and keep the resulting URL.
+3. `STATE set <id> pr_url <url>` once the PR URL is known.
+4. **Publish the run report** so the PR's reviewers see the approved spec and evidence. Run `STATE pr-report <id>` even when `report_url` is set: the publisher checks the PR's comments and updates the canonical factory comment, or creates it on first publication. It records the comment URL itself. On the first publication, supported screenshots and recordings appear inline. If attachment upload fails, the text-only report lists their file names; later edits preserve existing media links and list new files that cannot be attached. If publication fails, surface the error and the path to `pr-report.md`; don't manually post another factory comment. A missing report never blocks shipping.
+5. Print the run ID, the PR link, and the report link, then `STATE next <id>`.
 
 If a `gh` command fails because the host blocks GitHub's GraphQL API, see `guides/github.md`.

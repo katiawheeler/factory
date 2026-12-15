@@ -31,7 +31,7 @@ Real agents rarely loop to a cap, because they escalate first. To test the orche
    REVIEW=changes-requested  # approve | changes-requested
    VERIFY=fail               # pass | fail | unverifiable
    IMPLEMENT=done            # done | blocked
-LAND=wait                 # merged | closed | fix | wait | needs-human | abort
+   LAND=wait                 # merged | closed | fix | wait | needs-human | abort
    ```
    Edit it between calls to steer what happens next.
 3. Drive the run headlessly, e.g. `claude -p "/factory <run-id> approve" --allowedTools "Bash Read Write Edit Glob Grep Agent"`, and check `.factory/runs/<id>/state.json` history.
@@ -41,7 +41,7 @@ The stubs run on Haiku and only touch `STUB.txt`, so a full cap cycle takes a fe
 
 ## End-to-end flows for worktrees, the PR report, Playwright, and notifications
 
-These additions have unit tests, but no full factory run with real agents has exercised them yet. Run these flows to cover them, then record the results in the coverage table below. Use a sample repo with a remote you can open PRs on. Flows marked **(UI)** need a repo with a web UI and a verify stage that can drive a browser, like `notesy`.
+These additions all have unit tests, and most of the flows below have since been run with real agents. The [coverage table](#test-coverage) marks the ones that haven't with ⏳. Run those, then record the results in the table. Use a sample repo with a remote you can open PRs on. Flows marked **(UI)** need a repo with a web UI and a verify stage that can drive a browser, like `notesy`.
 
 Useful checks, run from the main checkout:
 
@@ -202,7 +202,7 @@ The orchestrator was rewritten around `state.py next` and `answer` after the run
 | PR fix round from feedback at land → implement → review → verify → ship (fix-round) → push → land, CI green on the new head (vibe#27) | orchestrated in-session, real stage agents | ✅ |
 | `--skip triage,review` on one run: triage and review skipped and recorded, ② → steer → abort from the steer → retro (ascii-art) | orchestrated in-session, real stage agents | ✅ |
 
-The session that ran these couldn't post PR comments (the run report and PR update), so those posts were skipped as the ship guide allows, and couldn't start more than a couple of headless sessions, so most paths were driven by an in-session orchestrator following `SKILL.md` with real stage subagents. Spec auto-approval, the review/verify/PR-fix caps, and GitHub answers are covered by the unit tests only. Re-record the eval baseline after fixing the out-of-scope triage case.
+The session that ran these couldn't post PR comments (the run report and PR update), so those posts were skipped as the ship guide allows, and couldn't start more than a couple of headless sessions, so most paths were driven by an in-session orchestrator following `SKILL.md` with real stage subagents. Spec auto-approval, the review/verify/PR-fix caps, and GitHub answers are covered by the unit tests only. The recorded eval baseline ([`baseline.json`](evals/baseline.json), from before `next` ran the loop) passes 4/4; the run above with the current `SKILL.md` passed 3/4. Re-record the baseline once the out-of-scope triage case is fixed.
 
 Codex GUI question routing and selection of a dedicated PR creation skill are documented behavior; they have not yet been exercised in an end-to-end factory run.
 
